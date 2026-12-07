@@ -6,6 +6,7 @@ import {LaipV3Keys} from "../libraries/LibAppStorage.sol";
 import {LibERC20} from "../libraries/LibERC20.sol";
 import {LibLemnicoin} from "../libraries/LibLemnicoin.sol";
 import {LibRing, RingAuth} from "../libraries/LibRing.sol";
+import {LibLaipAgm} from "../libraries/LibLaipAgm.sol";
 import {LibSlhEconomics} from "../libraries/LibSlhEconomics.sol";
 import {SlhDsaVerifier} from "../../crypto/SlhDsaVerifier.sol";
 
@@ -159,6 +160,7 @@ contract RingV3TransferFacet is Modifiers {
         _requireGasProvisioned(
             gEntry, ringV3SlhRequired(from, auth.attestorSalt40.length != 0, amount), memberSlh.length
         );
+        LibLaipAgm.requireNotRingAgmDowngrade(s, from);
         if (amount == 0) revert RingV3AmountZero();
         if (!s.ringConfig[from].registered) revert RingV3NotARingAccount();
 
@@ -200,6 +202,7 @@ contract RingV3TransferFacet is Modifiers {
         _requireGasProvisioned(
             gEntry, ringV3SlhRequired(owner_, auth.attestorSalt40.length != 0, amount), memberSlh.length
         );
+        LibLaipAgm.requireNotRingAgmDowngrade(s, owner_);
         if (!s.ringConfig[owner_].registered) revert RingV3NotARingAccount();
         if (amount > 0 && amount > s.balances[owner_]) {
             revert RingV3ApprovalExceedsBalance(amount, s.balances[owner_]);

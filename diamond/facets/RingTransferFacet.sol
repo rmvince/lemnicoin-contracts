@@ -6,6 +6,7 @@ import {LibERC20} from "../libraries/LibERC20.sol";
 import {LibLemnicoin} from "../libraries/LibLemnicoin.sol";
 import {LibRing, RingAuth} from "../libraries/LibRing.sol";
 import "../../crypto/LAIPOnCurve.sol";
+import {LibLaipAgm} from "../libraries/LibLaipAgm.sol";
 import {LibSlhEconomics} from "../libraries/LibSlhEconomics.sol";
 
 error RingApprovalExceedsBalance(uint256 amount, uint256 balance);
@@ -46,6 +47,7 @@ contract RingTransferFacet is Modifiers {
         LAIPOnCurve.LAIPPublicKey calldata /* laipPk (unused; see note) */
     ) external payable whenNotPaused nonReentrant returns (bool) {
         LibSlhEconomics.requireNotV3Downgrade(s, from); // NO-DOWNGRADE: the RING account, not the member
+        LibLaipAgm.requireNotRingAgmDowngrade(s, from);
         // NO requireLaipVerification here — deliberately. The ring's authority is the M-of-N MEMBER
         // Falcon quorum, verified against `from`'s registered ring inside authorizeRingTransfer
         // (which reverts unless >= threshold distinct member keys of `from`'s ring signed THIS
@@ -87,6 +89,7 @@ contract RingTransferFacet is Modifiers {
         LAIPOnCurve.LAIPPublicKey calldata /* laipPk (unused; see quantumTransferRing) */
     ) external payable whenNotPaused nonReentrant returns (bool) {
         LibSlhEconomics.requireNotV3Downgrade(s, owner_); // NO-DOWNGRADE: the RING account, not the member
+        LibLaipAgm.requireNotRingAgmDowngrade(s, owner_);
         if (amount > 0 && amount > s.balances[owner_]) {
             revert RingApprovalExceedsBalance(amount, s.balances[owner_]);
         }

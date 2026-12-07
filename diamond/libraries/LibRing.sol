@@ -78,6 +78,10 @@ library LibRing {
     uint256 internal constant MIN_RING_MEMBERS = 2;
     uint256 internal constant MAX_RING_MEMBERS = 7;
     uint256 internal constant MIN_RING_THRESHOLD = 2;
+    /// @notice No ring needs more than three signers. Each signer costs three signature
+    ///         verifications on chain; capping the quorum keeps every ring operation inside one
+    ///         block's gas on every supported chain. Rings may still have up to MAX_RING_MEMBERS.
+    uint256 internal constant MAX_RING_THRESHOLD = 3;
 
     /// @notice Default maturation delay for an attestor-bypass declaration when the owner has not
     ///         configured one. Long enough for the ring (or the attestor's operators) to notice and
@@ -216,7 +220,7 @@ library LibRing {
         if (n < MIN_RING_MEMBERS || n > MAX_RING_MEMBERS) {
             revert RingInvalidMemberCount(n, MIN_RING_MEMBERS, MAX_RING_MEMBERS);
         }
-        if (threshold < MIN_RING_THRESHOLD || threshold > n) {
+        if (threshold < MIN_RING_THRESHOLD || threshold > n || threshold > MAX_RING_THRESHOLD) {
             revert RingInvalidThreshold(threshold, n);
         }
         if (proofs.length != n) revert RingProofCountMismatch(proofs.length, n);

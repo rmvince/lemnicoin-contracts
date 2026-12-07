@@ -4,6 +4,7 @@ pragma solidity ^0.8.25;
 import {Modifiers} from "../Modifiers.sol";
 import {LaipV3Keys, MAX_SESSION_DURATION, MIN_SESSION_DURATION} from "../libraries/LibAppStorage.sol";
 import {LibERC20} from "../libraries/LibERC20.sol";
+import {LibLaipAgm} from "../libraries/LibLaipAgm.sol";
 import {LibLemnicoin, HolderFalconSig} from "../libraries/LibLemnicoin.sol";
 import {LibSlhEconomics, LaipV3SlhKeyMismatch, SlhDsaVerificationFailed} from "../libraries/LibSlhEconomics.sol";
 
@@ -97,6 +98,9 @@ contract LAIPV3CapabilitiesFacet is Modifiers {
     function _requireV3(address account) internal view returns (LaipV3Keys storage k) {
         k = s.laipV3[account];
         if (!k.registered) revert V3CapNotRegistered(account);
+        // An account that registered a LAIP_AGM key uses LaipAgmCapabilitiesFacet, which checks
+        // that key too. Open again whenever no LAIP_AGM verifier is wired.
+        LibLaipAgm.requireNotAgmDowngrade(s, account);
     }
 
     // =====================================================================================

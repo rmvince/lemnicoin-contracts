@@ -7,6 +7,7 @@ import {LibERC20} from "../libraries/LibERC20.sol";
 import {LibLemnicoin, HolderFalconSig} from "../libraries/LibLemnicoin.sol";
 import {LibSlhEconomics, LaipV3SlhKeyMismatch, SlhDsaVerificationFailed} from "../libraries/LibSlhEconomics.sol";
 import {SlhDsaVerifier} from "../../crypto/SlhDsaVerifier.sol";
+import {LibLaipAgm} from "../libraries/LibLaipAgm.sol";
 
 error LaipV3NotRegistered();
 error LaipV3AmountZero();
@@ -233,6 +234,9 @@ contract LAIPV3TransferFacet is Modifiers {
     function _requireV3(address account) internal view returns (LaipV3Keys storage k) {
         k = s.laipV3[account];
         if (!k.registered) revert LaipV3NotRegistered();
+        // An account that registered a LAIP_AGM key must spend through LaipAgmFacet, which checks
+        // that key too. Open again whenever no LAIP_AGM verifier is wired.
+        LibLaipAgm.requireNotAgmDowngrade(s, account);
     }
 
     /// @dev ENTRY GAS FLOOR. These entrypoints run ~3-5.7M gas, and that need drifts a fraction

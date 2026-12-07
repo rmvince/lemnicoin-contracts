@@ -363,6 +363,27 @@ struct AppStorage {
     // Appended at the END — never insert above this.
     mapping(address => uint256) cbReceivedWindow;
     mapping(address => uint256) cbReceived;
+
+    // --- LAIP_AGM (isogeny signature verified as a zk-STARK, hidden key) ---
+    // laipAgmKeyHash[a] = keccak256(key0, key1) of the account's hidden key c = H(mu). Zero = not
+    // registered. Write-once. laipAgmVerifier is the LaipHiddenKeyVerifier; zero = LAIP_AGM is not
+    // enforced on this chain (the no-lockout lever, same idea as an unset SLH verifier).
+    // Appended at the END — never insert above this.
+    mapping(address => bytes32) laipAgmKeyHash;
+    address laipAgmVerifier;
+
+    // --- LAIP_AGM for Multi-Sig rings (append-only) ---
+    //   ringAgmMemberWallet — ring account => member Falcon commitment => the member's wallet. Set
+    //                         the first time that member signs a ring LAIP_AGM operation, then fixed:
+    //                         the wallet's own LAIP_AGM and SLH-DSA registrations are the ones checked.
+    //   ringAgmBoundCount   — how many members of a ring are bound. Non-zero closes the ring's
+    //                         older entrypoints (while a verifier is wired).
+    //   ringAgmPosted       — keccak256(wallet, digest) => a LAIP_AGM signature by `wallet` over
+    //                         `digest` was verified in an earlier transaction (for quorums whose
+    //                         proofs do not fit in one transaction).
+    mapping(address => mapping(bytes32 => address)) ringAgmMemberWallet;
+    mapping(address => uint256) ringAgmBoundCount;
+    mapping(bytes32 => bool) ringAgmPosted;
 }
 
 // =========================================================================
