@@ -17,7 +17,7 @@ Live since **2026-12-16 14:51 UTC**, governance cut [`0xcdbdd685…e7885`](https
 - **FeeExemptionFacet** (`0x1Adf8642749924A57EDb2D90654c6AaD80E3A244`) serves no function on the Diamond now. Its source moved from the root to `retired/`. The `feeExempt` mapping stays in `AppStorage`, unused, so that no storage slot moves.
 - **`PriceOracle`** (`0x06824A5DF5903fC1dbb7368A381a8D3C83b1A744`) is unchanged and still in use: `LibSlhEconomics` reads it to value a transfer when deciding whether the SLH-DSA signature is required.
 
-Every folder below was checked against the chain before publication: compiling its `standard-input.json` gives the deployed runtime bytecode exactly, metadata hash included. All eleven are verified on Polygonscan from the same inputs. Source commit (private development repo): `69db1c9`.
+Every folder below was checked against the chain before publication: compiling its `standard-input.json` gives the deployed runtime bytecode exactly, metadata hash included. All eleven are verified on Polygonscan from the same inputs. They are also verified on Sourcify as exact matches, creation and runtime bytecode, metadata hash included (for example [QuantumTransferFacet](https://repo.sourcify.dev/137/0x61016971055F1D7Ae20b89d97A5Ad6e58A88B798)). Source commit (private development repo): `69db1c9`.
 
 | Contract | Deployed address | Replaced |
 |---|---|---|
