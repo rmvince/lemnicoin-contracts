@@ -5,13 +5,11 @@ import {Modifiers} from "../Modifiers.sol";
 import {AppStorage, FalconEnvelope, LibAppStorage} from "../libraries/LibAppStorage.sol";
 import {LibERC20} from "../libraries/LibERC20.sol";
 import {LibLemnicoin} from "../libraries/LibLemnicoin.sol";
-import {InsufficientFee, InvalidFeeCollector, FeeTransferFailed, HolderFalconSig} from "../libraries/LibLemnicoin.sol";
+import {HolderFalconSig} from "../libraries/LibLemnicoin.sol";
 import {LibDiamond} from "../libraries/LibDiamond.sol";
 import "../../crypto/LAIPOnCurve.sol";
-import "../../PriceOracle.sol";
 import "../../falcon/IZKNOXEthFalcon.sol";
 import {LibSlhEconomics} from "../libraries/LibSlhEconomics.sol";
-// M-03 audit fix: Removed PriceOracle import - using LibLemnicoin.collectProtocolFee() instead
 
 error TxBodyHashMismatch();
 error ApprovalExceedsBalance(uint256 amount, uint256 balance);
@@ -29,11 +27,11 @@ contract QuantumTransferFacet is Modifiers {
     );
 
     // =========================================================================
-    // QUANTUM TRANSFER (Falcon-attested + LAIP on-chain + protocol fee)
+    // QUANTUM TRANSFER (Falcon-attested + LAIP on-chain; no protocol fee)
     // =========================================================================
 
     /// @notice Transfer tokens with Falcon attestation and LAIP verification
-    /// @dev Protected by nonReentrant to prevent reentrancy via fee refund (M-04)
+    /// @dev Protected by nonReentrant to prevent reentrancy via the value refund (M-04)
     ///
     ///      ATTESTOR-ONLY and therefore PERMANENTLY CLOSED for every account — the library reverts
     ///      with `AttestorOnlyPathClosed`. Everyone uses `quantumTransferDual` (attestor + holder) or,
@@ -51,13 +49,13 @@ contract QuantumTransferFacet is Modifiers {
     ) external payable whenNotPaused nonReentrant returns (bool) {
         LibSlhEconomics.requireNotV3Downgrade(s, msg.sender); // NO-DOWNGRADE: see LibSlhEconomics
         // FIRST, before anything else can revert for a different reason. The library checks this
-        // too, but only after LAIP verification and the fee — so a caller (or a verification
+        // too, but only after LAIP verification and the value refund — so a caller (or a verification
         // script) probing whether this path is closed would get LAIPCommitmentMismatch and learn
         // nothing. Cheapest check, clearest error, and it is the one that decides.
         LibLemnicoin.requireAttestorOnlyAllowed(s, msg.sender);
 
         LibLemnicoin.requireLaipVerification(msg.sender, laipPk);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         LibLemnicoin.transferWithFalconAttestationFrom(
             msg.sender, to, amount, quantumInputHash, nonce, deadline, falconSalt40, falconS2_32
@@ -73,7 +71,7 @@ contract QuantumTransferFacet is Modifiers {
     ///      heartbeats this path reverts with `HolderOnlyPathTimeLocked`, so every transfer must go
     ///      through `quantumTransferDual` (a true 2-of-2); it opens only after the attestor has been
     ///      silent for `holderOnlyOutageBlocks`. When the gate is disabled (N == 0) it is always open,
-    ///      the pre-upgrade behavior. Every other gate is unchanged — LAIP verification, protocol fee,
+    ///      the pre-upgrade behavior. Every other gate is unchanged — LAIP verification,
     ///      nonce, deadline, digest and the same ZKNOX verifier. Requires a Falcon key registered via
     ///      KeyManagementFacet.registerHolderFalconKey().
     /// @param holderNtth The sender's registered Falcon public key (NTT domain, 32 words).
@@ -95,7 +93,7 @@ contract QuantumTransferFacet is Modifiers {
         LibLemnicoin.requireHolderOnlyPathOpen(s);
 
         LibLemnicoin.requireLaipVerification(msg.sender, laipPk);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         LibLemnicoin.transferWithHolderFalconAttestationFrom(
             msg.sender, to, amount, quantumInputHash, nonce, deadline, falconSalt40, falconS2_32, holderNtth
@@ -115,7 +113,7 @@ contract QuantumTransferFacet is Modifiers {
     ///      universal spending key: an attacker holding it and nothing else can move no balance at
     ///      all, because the second signature is not theirs to produce.
     ///
-    ///      Every other gate is unchanged — LAIP verification, protocol fee, nonce, deadline, digest
+    ///      Every other gate is unchanged — LAIP verification, nonce, deadline, digest
     ///      and the same ZKNOX verifier. The cost is one extra Falcon verification (~1.8M gas).
     /// @param holderSig The sender's Falcon salt, s2 and registered public key.
     function quantumTransferDual(
@@ -131,7 +129,7 @@ contract QuantumTransferFacet is Modifiers {
     ) external payable whenNotPaused nonReentrant returns (bool) {
         LibSlhEconomics.requireNotV3Downgrade(s, msg.sender); // NO-DOWNGRADE: see LibSlhEconomics
         LibLemnicoin.requireLaipVerification(msg.sender, laipPk);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         LibLemnicoin.transferWithDualFalconAttestationFrom(
             msg.sender, to, amount, quantumInputHash, nonce, deadline, falconSalt40, falconS2_32, holderSig
@@ -161,7 +159,7 @@ contract QuantumTransferFacet is Modifiers {
         }
 
         LibLemnicoin.requireLaipVerification(msg.sender, laipPk);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         LibLemnicoin.approveWithDualFalconInternal(
             msg.sender, spender, amount, quantumInputHash, nonce, deadline, falconSalt40, falconS2_32, holderSig
@@ -179,7 +177,7 @@ contract QuantumTransferFacet is Modifiers {
     // =========================================================================
 
     /// @notice Approve spender with Falcon attestation and LAIP verification
-    /// @dev Protected by nonReentrant to prevent reentrancy via fee refund (M-04)
+    /// @dev Protected by nonReentrant to prevent reentrancy via the value refund (M-04)
     ///      ATTESTOR-ONLY — closed to accounts that have registered their own Falcon key. Those use
     ///      `quantumApproveDual`.
     function quantumApprove(
@@ -204,7 +202,7 @@ contract QuantumTransferFacet is Modifiers {
         }
 
         LibLemnicoin.requireLaipVerification(msg.sender, laipPk);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         LibLemnicoin.approveWithFalconInternal(
             msg.sender, spender, amount, quantumInputHash, nonce, deadline, falconSalt40, falconS2_32
@@ -222,7 +220,7 @@ contract QuantumTransferFacet is Modifiers {
     // =========================================================================
 
     /// @notice Transfer with Falcon envelope (alternative method)
-    /// @dev Protected by nonReentrant to prevent reentrancy via fee transfer (M-04)
+    /// @dev Protected by nonReentrant to prevent reentrancy via the value refund (M-04)
     ///
     ///      ATTESTOR-ONLY, and it is the one attestor-only path with no dual counterpart: it signs a
     ///      bespoke envelope hash rather than the EIP-712 PQAttestation digest every other path
@@ -241,9 +239,7 @@ contract QuantumTransferFacet is Modifiers {
         require(s.laipKeyCommitment[msg.sender] == env.laipPubKeyCommitment, "LAIP commitment mismatch");
         LAIPOnCurve.validate(laipPk);
 
-        PriceOracle oracle = PriceOracle(s.priceOracle);
-        uint256 minFeeWei = oracle.getMinFeeInWei(amount);
-        if (msg.value < minFeeWei) revert InsufficientFee();
+        LibLemnicoin.refundAttachedValue(); // no protocol fee: any attached value is returned
 
         uint256 nextNonce = s.pqAttestationNonce[msg.sender] + 1;
         bytes32 expectedTxHash = LibLemnicoin.computeTxBodyHash(
@@ -267,7 +263,7 @@ contract QuantumTransferFacet is Modifiers {
         s.pqAttestationNonce[msg.sender] = nextNonce;
         LibERC20._transfer(msg.sender, to, amount);
 
-        emit QuantumTransferWithFee(msg.sender, to, amount, msg.value, env.txHash);
+        emit QuantumTransferWithFee(msg.sender, to, amount, 0, env.txHash); // feePaid is always 0: no protocol fee
         return true;
     }
 

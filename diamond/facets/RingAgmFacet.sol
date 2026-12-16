@@ -147,7 +147,7 @@ contract RingAgmFacet is Modifiers {
         if (amount == 0) revert RingAgmAmountZero();
         if (to == address(0)) revert RingAgmZeroCounterparty();
 
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
         bool slhVerified = _authorize(
             gEntry, from, amount,
             LibLemnicoin.attestationDigest(from, to, amount, quantumInputHash, nonce, deadline),
@@ -176,7 +176,7 @@ contract RingAgmFacet is Modifiers {
             revert RingAgmApprovalExceedsBalance(amount, s.balances[owner_]);
         }
 
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
         bool slhVerified = _authorize(
             gEntry, owner_, amount,
             LibLemnicoin.approvalDigest(owner_, spender, amount, quantumInputHash, nonce, deadline),

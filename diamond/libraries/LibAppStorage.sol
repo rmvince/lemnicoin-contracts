@@ -188,7 +188,7 @@ struct AppStorage {
     bool walletWhitelistFuseActivated;
 
     // --- Oracle disable/enable toggle ---
-    // Stores the oracle address when fees are temporarily disabled via disablePriceOracle().
+    // Stores the oracle address while it is zeroed via disablePriceOracle().
     // enablePriceOracle() restores priceOracle from this field.
     address savedPriceOracle;
 
@@ -339,18 +339,11 @@ struct AppStorage {
     mapping(address => uint256) slhExemptUsed;
     bool slhExemptDisabled;
 
-    // --- Protocol fee exemption (per-wallet, governance-controlled) ---
-    // Wallets in this set pay NO native protocol fee (the 12-40 bps collected in native
-    // POL/ETH as msg.value) on ANY quantum transfer/approve/recovery path. This is the
-    // blanket per-wallet counterpart to the pair-based walletWhitelist: it only ever SKIPS
-    // the fee, never gates a transfer, so it can never freeze funds. Defaults to false for
-    // every address (non-breaking). Managed by the owner via FeeExemptionFacet.setFeeExempt.
-    //
-    // SECURITY NOTE: the fee is protocol REVENUE, not a fund-safety control. Exempting a
-    // wallet costs the protocol fee income on that wallet's transfers and nothing more; it
-    // cannot be used to move another account's funds or bypass any quantum signature.
-    //
-    // Appended at the END — never insert above this.
+    // --- OBSOLETE: per-wallet protocol-fee exemption. Kept ONLY to hold the storage slot. ---
+    // The protocol fee was removed for everyone (LibLemnicoin.refundAttachedValue) and the
+    // FeeExemptionFacet that wrote this mapping was removed from the diamond in the same cut,
+    // so nothing reads or writes it any more. Values set while the fee existed are still in
+    // storage and are harmless. Never delete or move this line: everything below it would shift.
     mapping(address => bool) feeExempt;
 
     // --- Circuit breaker: count each token once per window ---

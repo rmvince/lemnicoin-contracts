@@ -168,7 +168,7 @@ contract RingV3TransferFacet is Modifiers {
         uint256 n0 = s.pqAttestationNonce[from]; // captured before the quorum layer increments it
         bool attestorCoSigned = auth.attestorSalt40.length != 0;
 
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         // FLOOR (required): >= threshold member Falcon signatures over the EIP-712 digest, plus the
         // attestor's while it is live. Reverts unless the quorum is satisfied.
@@ -212,7 +212,7 @@ contract RingV3TransferFacet is Modifiers {
         uint256 n0 = s.pqAttestationNonce[owner_];
         bool attestorCoSigned = auth.attestorSalt40.length != 0;
 
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
         LibRing.authorizeRingApproval(s, owner_, spender, amount, quantumInputHash, nonce, deadline, auth);
 
         bool slhVerified = _verifyMemberSlh(

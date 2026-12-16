@@ -13,10 +13,17 @@ import {LibSlhEconomics} from "../diamond/libraries/LibSlhEconomics.sol";
  * @dev CRITICAL SECURITY UPGRADE: Prevents stolen wallets from maliciously burning tokens
  *
  * This facet adds the quantumBurn() function to existing Lemnicoin Diamond deployments.
- * It requires the same triple quantum signature verification as quantumTransfer():
- * 1. LAIP-3072 signature (lemniscate curve)
- * 2. ML-DSA-87 signature (NIST FIPS 204)
- * 3. Falcon-512 attestation (NIST FIPS 205)
+ * It requires the same quantum signature verification as quantumTransfer():
+ * 1. LAIP signature (lemniscate curve, isogeny-based)
+ * 2. Falcon-512 attestation (NIST FN-DSA, NTRU-lattice) — verified on chain
+ * 3. SLH-DSA-SHA2-128s (NIST FIPS 205, hash-based) — the V3 hash-family leg
+ *
+ * ML-DSA-87 (FIPS 204) is verified off-chain by the attestor, but it is Module-LWE and
+ * Falcon is NTRU — the same lattice family — so it is not an independent third factor.
+ *
+ * quantumBurn() below is the LEGACY path: LAIP + Falcon on chain, and closed to holders
+ * who have registered LAIP-V3 keys (requireNotV3Downgrade). Those holders burn via the
+ * V3 path, which carries the SLH-DSA leg.
  *
  * Usage:
  * 1. Deploy this facet
@@ -61,8 +68,8 @@ contract QuantumBurnFacet is Modifiers {
         // LAIP verification (same as quantumTransfer)
         LibLemnicoin.requireLaipVerification(msg.sender, laipPk);
 
-        // Collect protocol fee
-        LibLemnicoin.collectProtocolFee(amount);
+        // No protocol fee: return any attached value
+        LibLemnicoin.refundAttachedValue();
 
         // Verify Falcon attestation for burn operation
         LibLemnicoin.verifyFalconAttestationForBurn(
@@ -103,7 +110,7 @@ contract QuantumBurnFacet is Modifiers {
         require(amount > 0, "Zero amount");
 
         LibLemnicoin.requireLaipVerification(msg.sender, laipPk);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         LibLemnicoin.verifyDualFalconAttestationForBurn(
             msg.sender,

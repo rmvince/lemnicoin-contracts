@@ -142,7 +142,7 @@ contract SessionFacet is Modifiers {
 
     /// @notice Transfer tokens to a whitelisted CEX address using an active session
     /// @dev No quantum signature required - session was already verified at creation
-    ///      Protected by nonReentrant to prevent reentrancy via fee refund (M-04)
+    ///      Protected by nonReentrant to prevent reentrancy via the value refund (M-04)
     /// @param to The CEX address to transfer to (must have active session)
     /// @param amount The amount of tokens to transfer
     function sessionTransfer(address to, uint256 amount) external payable whenNotPaused nonReentrant returns (bool) {
@@ -151,8 +151,8 @@ contract SessionFacet is Modifiers {
         if (expiry == 0) revert SessionNotFound();
         if (block.timestamp > expiry) revert SessionExpired();
 
-        // Collect protocol fee
-        LibLemnicoin.collectProtocolFee(amount);
+        // No protocol fee: return any attached value
+        LibLemnicoin.refundAttachedValue();
 
         // Transfer tokens
         LibERC20._transfer(msg.sender, to, amount);

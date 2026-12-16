@@ -210,7 +210,6 @@ interface Lemnicoin {
     function guardian() external view returns (address);
     function hasQuantumKeys(address user) external view returns (bool);
     function increaseAllowance(address spender, uint256 addedValue) external returns (bool);
-    function isFeeExempt(address account) external view returns (bool);
     function isWhitelistedCEX(address) external view returns (bool);
     function laipKeyCommitment(address) external view returns (bytes32);
     function laipTransferEnabled() external view returns (bool);
@@ -248,7 +247,6 @@ interface Lemnicoin {
     function rotateAttestorKey(uint256[32] calldata newNtth) external;
     function sessionTransfer(address to, uint256 amount) external payable returns (bool);
     function setCexGovernanceSigner(address newSigner) external;
-    function setFeeExempt(address[] calldata accounts, bool exempt) external;
     function setLaipTransferEnabled(bool enabled) external;
     function setWalletWhitelistPairs(address sender, address[] calldata recipients, bool allowed) external;
     function symbol() external view returns (string memory);

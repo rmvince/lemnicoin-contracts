@@ -31,7 +31,7 @@ contract RecoveryFacet is Modifiers {
     // RECOVERY TRANSFER
     // =========================================================================
 
-    /// @dev Protected by nonReentrant to prevent reentrancy via fee refund (M-04)
+    /// @dev Protected by nonReentrant to prevent reentrancy via the value refund (M-04)
     ///
     ///      ATTESTOR-ONLY and therefore PERMANENTLY CLOSED — use `recoveryTransferDual`. That costs
     ///      the recoverer nothing: recovery already requires proving possession of `from`'s quantum
@@ -121,7 +121,7 @@ contract RecoveryFacet is Modifiers {
     ) internal {
         // LAIP on-chain verification against compromised wallet's stored commitment
         LibLemnicoin.requireLaipVerification(from, laipPk);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         if (from == msg.sender) revert RecoveryFromSelf();
 

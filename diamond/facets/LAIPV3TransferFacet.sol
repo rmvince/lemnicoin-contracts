@@ -241,7 +241,7 @@ contract LAIPV3TransferFacet is Modifiers {
 
     /// @dev ENTRY GAS FLOOR. These entrypoints run ~3-5.7M gas, and that need drifts a fraction
     ///      of a percent between a wallet's eth_estimateGas and the mined block (oracle rounds
-    ///      rotate storage slots, the fee refund tracks the live price). Wallets that substitute
+    ///      rotate storage slots). Wallets that substitute
     ///      their own BARE estimate for the dApp's buffered gas limit (current MetaMask does)
     ///      therefore produce out-of-gas reverts that still burn the full ~5.4M — observed
     ///      repeatedly on Polygon mainnet. Requiring a minimum gasleft() at entry bakes the
@@ -309,8 +309,8 @@ contract LAIPV3TransferFacet is Modifiers {
         if (amount == 0) revert LaipV3AmountZero();
         LaipV3Keys storage k = _requireV3(msg.sender);
 
-        // Verify signatures FIRST; then move the tokens; then collect the fee (whose refund is an
-        // external call). Checks -> effects (transfer) -> interactions (fee/refund).
+        // Verify signatures FIRST; then move the tokens; then return any attached value (an
+        // external call). Checks -> effects (transfer) -> interactions (refund).
         // The dual layer enforces nonce == pqAttestationNonce, so the same nonce binds mu below.
         LibLemnicoin.transferWithDualFalconAttestationFrom(
             msg.sender, to, amount, quantumInputHash, nonce, deadline, falconSalt40, falconS2_32, holderSig
@@ -325,7 +325,7 @@ contract LAIPV3TransferFacet is Modifiers {
         if (!slhVerified) LibSlhEconomics.noteSlhFree(s, msg.sender, amount);
 
         LibERC20._transfer(msg.sender, to, amount);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
         emit LaipV3Transfer(msg.sender, to, amount, m, 1, slhVerified);
         return true;
     }
@@ -378,7 +378,7 @@ contract LAIPV3TransferFacet is Modifiers {
 
         LibERC20._approve(msg.sender, spender, amount);
         s.quantumApprovedSpender[msg.sender][spender] = (amount > 0);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         emit LaipV3Approval(msg.sender, spender, amount, nonce, slhVerified);
         return true;
@@ -431,9 +431,9 @@ contract LAIPV3TransferFacet is Modifiers {
         }
         if (!slhVerified) LibSlhEconomics.noteSlhFree(s, msg.sender, amount);
 
-        // effects (transfer) before interactions (fee/refund).
+        // effects (transfer) before interactions (refund).
         LibERC20._transfer(msg.sender, to, amount);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
         emit LaipV3Transfer(msg.sender, to, amount, m, 2, slhVerified);
         return true;
     }
@@ -478,7 +478,7 @@ contract LAIPV3TransferFacet is Modifiers {
 
         LibERC20._approve(msg.sender, spender, amount);
         s.quantumApprovedSpender[msg.sender][spender] = (amount > 0);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         emit LaipV3Approval(msg.sender, spender, amount, nonce, slhVerified);
         return true;

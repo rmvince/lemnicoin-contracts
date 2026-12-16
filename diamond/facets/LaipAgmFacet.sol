@@ -192,7 +192,7 @@ contract LaipAgmFacet is Modifiers {
         if (agm) LibLaipAgm.requireValid(s, msg.sender, LibLaipAgm.spendDigest(m, n0), agmSig);
 
         LibERC20._transfer(msg.sender, to, amount);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
         emit LaipAgmTransfer(msg.sender, to, amount, m, slhVerified, agm);
         return true;
     }
@@ -228,7 +228,7 @@ contract LaipAgmFacet is Modifiers {
 
         LibERC20._approve(msg.sender, spender, amount);
         s.quantumApprovedSpender[msg.sender][spender] = (amount > 0);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
         emit LaipAgmApproval(msg.sender, spender, amount, nonce, slhVerified, agm);
         return true;
     }

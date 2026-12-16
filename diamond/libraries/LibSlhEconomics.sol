@@ -120,6 +120,10 @@ library LibSlhEconomics {
     ///         recovers the value in the same wei units:
     ///             valueWei = feeWei * 10_000 / feeBps
     ///
+    ///         The protocol fee itself is no longer charged (LibLemnicoin.refundAttachedValue).
+    ///         The oracle's fee views are used here purely as a price read, so the oracle must
+    ///         stay configured with a non-zero fee curve for this valuation to work.
+    ///
     /// @return 0 whenever the value cannot be established — which callers MUST treat as "no
     ///         exemption" (fail closed). Both oracle calls are wrapped so a reverting or
     ///         self-destructed oracle can never revert a transfer through this path.

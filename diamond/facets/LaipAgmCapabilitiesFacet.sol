@@ -164,7 +164,7 @@ contract LaipAgmCapabilitiesFacet is Modifiers {
         if (!slhVerified) LibSlhEconomics.noteSlhFree(s, from, amount);
 
         LibERC20._transfer(from, to, amount);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
         emit RecoveryTransferExecuted(from, msg.sender, to, amount, nonce);
         emit LaipAgmRecovery(from, msg.sender, to, amount, nonce, slhVerified);
         return true;
@@ -228,7 +228,7 @@ contract LaipAgmCapabilitiesFacet is Modifiers {
         if (!slhVerified) LibSlhEconomics.noteSlhFree(s, msg.sender, amount);
 
         LibERC20._burn(msg.sender, amount);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
         emit LaipAgmBurn(msg.sender, amount, nonce, slhVerified);
         return true;
     }

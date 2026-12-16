@@ -152,9 +152,9 @@ contract LAIPV3CapabilitiesFacet is Modifiers {
             : LibSlhEconomics.bestEffortSlh(s, fromKeys, m, n0, slhPubKey, slhSig);
         if (!slhVerified) LibSlhEconomics.noteSlhFree(s, from, amount);
 
-        // effects before interactions: move the tokens, then take the fee (whose refund calls out).
+        // effects before interactions: move the tokens, then return any attached value (an external call).
         LibERC20._transfer(from, to, amount);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         emit RecoveryTransferExecuted(from, msg.sender, to, amount, nonce);
         emit LaipV3Recovery(from, msg.sender, to, amount, nonce, slhVerified);
@@ -262,7 +262,7 @@ contract LAIPV3CapabilitiesFacet is Modifiers {
         if (!slhVerified) LibSlhEconomics.noteSlhFree(s, msg.sender, amount);
 
         LibERC20._burn(msg.sender, amount);
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         emit LaipV3Burn(msg.sender, amount, nonce, slhVerified);
         return true;

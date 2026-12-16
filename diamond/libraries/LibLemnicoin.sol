@@ -2,13 +2,9 @@
 pragma solidity ^0.8.25;
 
 import {AppStorage, LibAppStorage} from "./LibAppStorage.sol";
-import "../../PriceOracle.sol";
 import "../../crypto/LAIPOnCurve.sol";
 import "../../falcon/IZKNOXEthFalcon.sol";
 
-error InsufficientFee();
-error InvalidFeeCollector();
-error FeeTransferFailed();
 error RefundFailed();
 error LAIPCommitmentMismatch();
 error LAIPQHashMismatch();
@@ -66,14 +62,13 @@ struct HolderFalconSig {
 
 /// @title LibLemnicoin - Shared helpers for Lemnicoin Diamond facets
 /// @notice Contains Falcon attestation/governance helpers, LAIP verification,
-///         protocol fee collection, EIP-712 domain separators, and tx-body hashing.
+///         refund of attached native value, EIP-712 domain separators, and tx-body hashing.
 library LibLemnicoin {
 
     // =========================================================================
     // EVENTS
     // =========================================================================
 
-    event ProtocolFeeCollected(address indexed from, address indexed collector, uint256 feeWei);
     event ExcessRefunded(address indexed to, uint256 amount);
     event FalconAttestationVerified(
         address indexed user, address indexed to, uint256 amount, uint256 nonce, bytes32 quantumInputHash
@@ -149,47 +144,21 @@ library LibLemnicoin {
     }
 
     // =========================================================================
-    // PROTOCOL FEE COLLECTION
+    // NATIVE VALUE REFUND (the protocol fee was removed)
     // =========================================================================
 
-    /// @notice Collect protocol fee; refund excess ETH
-    /// @dev Fee-exempt wallets (s.feeExempt[msg.sender], set by governance via
-    ///      FeeExemptionFacet) pay nothing: any native value they attached is refunded in
-    ///      full and the function returns before the oracle is consulted. The exemption can
-    ///      only ever WAIVE the fee — it never blocks a transfer, so it cannot freeze funds.
-    function collectProtocolFee(uint256 amount) internal {
-        AppStorage storage s = LibAppStorage.appStorage();
-
-        // Per-wallet fee exemption: skip the fee entirely and refund any attached value.
-        if (s.feeExempt[msg.sender]) {
-            if (msg.value > 0) {
-                (bool refundSuccess,) = msg.sender.call{value: msg.value}("");
-                if (!refundSuccess) revert RefundFailed();
-                emit ExcessRefunded(msg.sender, msg.value);
-            }
-            return;
-        }
-
-        if (s.priceOracle == address(0)) return;
-
-        PriceOracle oracle = PriceOracle(s.priceOracle);
-        uint256 requiredFee = oracle.getMinFeeInWei(amount);
-        if (msg.value < requiredFee) revert InsufficientFee();
-
-        address payable collector = oracle.feeCollector();
-
-        if (requiredFee > 0 && collector != address(0)) {
-            (bool feeSuccess,) = collector.call{value: requiredFee}("");
-            if (!feeSuccess) revert FeeTransferFailed();
-            emit ProtocolFeeCollected(msg.sender, collector, requiredFee);
-        }
-
-        uint256 excess = msg.value - requiredFee;
-        if (excess > 0) {
-            (bool refundSuccess,) = msg.sender.call{value: excess}("");
-            if (!refundSuccess) revert RefundFailed();
-            emit ExcessRefunded(msg.sender, excess);
-        }
+    /// @notice Return any native value attached to the call. Quantum transfers, approvals,
+    ///         recoveries and burns carry NO protocol fee.
+    /// @dev These entrypoints used to charge a 12-40 bps fee in the native token, quoted by
+    ///      PriceOracle. That fee is gone. The entrypoints stay `payable` so their selectors
+    ///      and ABI are unchanged and a client that still attaches the old fee keeps working:
+    ///      whatever it sends comes straight back. PriceOracle is no longer consulted here;
+    ///      it remains only as the price source for LibSlhEconomics.
+    function refundAttachedValue() internal {
+        if (msg.value == 0) return;
+        (bool refundSuccess,) = msg.sender.call{value: msg.value}("");
+        if (!refundSuccess) revert RefundFailed();
+        emit ExcessRefunded(msg.sender, msg.value);
     }
 
     // =========================================================================

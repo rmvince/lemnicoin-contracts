@@ -34,7 +34,7 @@ contract RingTransferFacet is Modifiers {
     // TRANSFER
     // =========================================================================
 
-    /// @notice Ring transfer: LAIP verification + protocol fee + member quorum (+ attestor while
+    /// @notice Ring transfer: LAIP verification + member quorum (+ attestor while
     ///         live) + ERC20 transfer.
     function quantumTransferRing(
         address from,
@@ -60,14 +60,14 @@ contract RingTransferFacet is Modifiers {
         // `laipQHash` but never `laipKeyCommitment`/`laipValidatedQHash` — so requireLaipVerification
         // always reverted LAIPCommitmentMismatch on the ring path. The laipPk parameter is retained
         // (unused) only to keep the function selector/ABI stable for already-deployed callers.
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         LibRing.authorizeRingTransfer(s, from, to, amount, quantumInputHash, nonce, deadline, auth);
 
         LibERC20._transfer(from, to, amount);
 
         emit RingQuantumTransfer(
-            from, to, amount, nonce, msg.value, auth.attestorSalt40.length != 0
+            from, to, amount, nonce, 0 /* feePaid: no protocol fee */, auth.attestorSalt40.length != 0
         );
         return true;
     }
@@ -96,7 +96,7 @@ contract RingTransferFacet is Modifiers {
 
         // See quantumTransferRing: the member quorum authenticates owner_; no account-level LAIP
         // check (redundant, and unsatisfiable for a normally-onboarded account).
-        LibLemnicoin.collectProtocolFee(amount);
+        LibLemnicoin.refundAttachedValue();
 
         LibRing.authorizeRingApproval(s, owner_, spender, amount, quantumInputHash, nonce, deadline, auth);
 
